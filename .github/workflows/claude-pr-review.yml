@@ -148,8 +148,15 @@ jobs:
                   {
                     echo "**Claude PR review** (automated, read-only agent; treat as advice)"
                     echo
-                    # cap the size and defuse @mentions, whatever the agent was talked into
-                    head -c 60000 review/review.md | sed -E 's/@([A-Za-z0-9])/@ \1/g'
+                    # cap the size, then defuse whatever the agent may have been talked into:
+                    # images and links (an image URL is fetched on view and can carry data out),
+                    # bare URLs, <img> tags and @mentions
+                    head -c 60000 review/review.md | sed -E \
+                      -e 's/!\[([^]]*)\]\([^)]*\)/\1/g' \
+                      -e 's/\[([^]]*)\]\([^)]*\)/\1/g' \
+                      -e 's#https?://#[link removed] #g' \
+                      -e 's/<([iI][mM][gG])/\&lt;\1/g' \
+                      -e 's/@([A-Za-z0-9])/@ \1/g'
                   } > body.md
                   gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
                     -F body=@body.md --jq '.html_url'
